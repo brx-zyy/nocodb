@@ -20,6 +20,12 @@ const count = methodBody(commentModel, 'public static async commentsCount(', 'pu
 const exist = methodBody(baseModel, 'async exist(', 'async ');
 const createComment = methodBody(commentService, 'async commentRow(', 'async commentList(');
 
+
+const deleteComment = methodBody(commentService, 'async commentDelete(', 'async commentList(');
+const updateComment = methodBody(commentService, 'async commentUpdate(', '  }\n}');
+const commentGet = methodBody(commentModel, 'public static async get(', 'public static async listByModel(');
+const commenterRole = acl.slice(commenterStart, acl.indexOf('[ProjectRoles.EDITOR]', commenterStart));
+
 const viewerStart = acl.indexOf('[ProjectRoles.VIEWER]', acl.indexOf('// ── Base roles'));
 const commenterStart = acl.indexOf('[ProjectRoles.COMMENTER]', viewerStart);
 if (viewerStart < 0 || commenterStart < 0) {
@@ -66,6 +72,10 @@ console.log('');
 console.log('SOURCE-LEVEL CANDIDATE: comment list/count do not visibly apply the row RLS predicate,');
 console.log('while the normal record existence check does. This is NOT runtime proof.');
 console.log('Community Edition has no-op RLS; a licensed RLS-enabled runtime is required.');
+console.log('MUTATION CANDIDATE: comment edit/delete appear to authorize by comment authorship');
+console.log('and base-scoped comment ID only; they do not visibly re-check parent-row RLS.');
+console.log('This may permit an author to edit/delete their own comment after row access is revoked.');
+console.log('A licensed RLS-enabled runtime test with a deliberately hidden-row comment is required.');
 console.log('TABLE VISIBILITY CHECK: the comment GET routes resolve fk_model_id to a model,');
 console.log('then AclMiddleware applies the per-role table visibility check. The earlier');
 console.log('static suspicion that fk_model_id bypassed hidden-table checks was incorrect.');
