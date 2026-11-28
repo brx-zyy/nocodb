@@ -1,0 +1,29 @@
+name: Comment RLS source audit
+
+on:
+  push:
+    branches:
+      - audit/comment-rls-check
+    paths:
+      - 'packages/nocodb/src/models/Comment.ts'
+      - 'packages/nocodb/src/services/comments.service.ts'
+      - 'packages/nocodb/src/db/BaseModelSqlv2.ts'
+      - 'scripts/security/comment-rls-source-audit.cjs'
+      - '.github/workflows/comment-rls-source-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run comment/RLS source audit
+        run: node scripts/security/comment-rls-source-audit.cjs
