@@ -32,6 +32,10 @@ jobs:
           NOCODB_MODEL_ID: ${{ vars.NOCODB_MODEL_ID }}
           NOCODB_HIDDEN_ROW_ID: ${{ vars.NOCODB_HIDDEN_ROW_ID }}
           NOCODB_COMMENT_MARKER: ${{ vars.NOCODB_COMMENT_MARKER }}
+          NOCODB_HIDDEN_TABLE_ID: ${{ vars.NOCODB_HIDDEN_TABLE_ID }}
+          NOCODB_HIDDEN_MODEL_ID: ${{ vars.NOCODB_HIDDEN_MODEL_ID }}
+          NOCODB_HIDDEN_TABLE_ROW_ID: ${{ vars.NOCODB_HIDDEN_TABLE_ROW_ID }}
+          NOCODB_HIDDEN_TABLE_COMMENT_MARKER: ${{ vars.NOCODB_HIDDEN_TABLE_COMMENT_MARKER }}
           NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
         run: |
           set -euo pipefail
