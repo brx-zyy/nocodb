@@ -1,11 +1,23 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const { spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const path = require('node:path');
 
 const scriptPath = path.join(__dirname, 'comment-rls-live-integration.cjs');
 const marker = 'private-comment-fixture-7f3a91';
+
+function runNode(env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [scriptPath], { env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    child.once('error', reject);
+    child.once('close', (status, signal) => resolve({ status, signal, stdout, stderr }));
+  });
+}
 
 async function runScenario({ leakComments = false, leakCount = false, denyComments = false } = {}) {
   const server = http.createServer((req, res) => {
@@ -21,41 +33,32 @@ async function runScenario({ leakComments = false, leakCount = false, denyCommen
       if (token === 'bob-token') return send(200, { list: [] });
       return send(401, { msg: 'unauthorized' });
     }
-
     if (url.pathname === '/api/v2/meta/comments') {
       if (denyComments && token === 'bob-token') return send(403, { msg: 'forbidden' });
       if (token === 'alice-token') return send(200, { list: [{ comment: marker }] });
-      if (token === 'bob-token') {
-        return send(200, { list: leakComments ? [{ comment: marker }] : [] });
-      }
+      if (token === 'bob-token') return send(200, { list: leakComments ? [{ comment: marker }] : [] });
       return send(401, { msg: 'unauthorized' });
     }
-
     if (url.pathname === '/api/v2/meta/comments/count') {
       if (denyComments && token === 'bob-token') return send(403, { msg: 'forbidden' });
       return send(200, leakCount && token === 'bob-token' ? [{ count: '1' }] : []);
     }
-
     return send(404, { msg: 'not found' });
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   try {
-    return spawnSync(process.execPath, [scriptPath], {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        NOCODB_EE_URL: `http://127.0.0.1:${address.port}`,
-        NOCODB_ALICE_TOKEN: 'alice-token',
-        NOCODB_BOB_TOKEN: 'bob-token',
-        NOCODB_TABLE_ID: 'table-fixture',
-        NOCODB_MODEL_ID: 'model-fixture',
-        NOCODB_HIDDEN_ROW_ID: 'row-secret',
-        NOCODB_COMMENT_MARKER: marker,
-        NOCODB_ROW_PK_FIELD: 'Id',
-      },
-      timeout: 10000,
+    return await runNode({
+      ...process.env,
+      NOCODB_EE_URL: `http://127.0.0.1:${address.port}`,
+      NOCODB_ALICE_TOKEN: 'alice-token',
+      NOCODB_BOB_TOKEN: 'bob-token',
+      NOCODB_TABLE_ID: 'table-fixture',
+      NOCODB_MODEL_ID: 'model-fixture',
+      NOCODB_HIDDEN_ROW_ID: 'row-secret',
+      NOCODB_COMMENT_MARKER: marker,
+      NOCODB_ROW_PK_FIELD: 'Id',
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -85,19 +88,16 @@ test('treats explicit authorization denial as secure', async () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
 
-test('rejects an invalid base URL before making requests', () => {
-  const result = spawnSync(process.execPath, [scriptPath], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      NOCODB_EE_URL: 'file:///tmp/not-http',
-      NOCODB_ALICE_TOKEN: 'alice-token',
-      NOCODB_BOB_TOKEN: 'bob-token',
-      NOCODB_TABLE_ID: 'table-fixture',
-      NOCODB_MODEL_ID: 'model-fixture',
-      NOCODB_HIDDEN_ROW_ID: 'row-secret',
-      NOCODB_COMMENT_MARKER: marker,
-    },
+test('rejects an invalid base URL before making requests', async () => {
+  const result = await runNode({
+    ...process.env,
+    NOCODB_EE_URL: 'file:///tmp/not-http',
+    NOCODB_ALICE_TOKEN: 'alice-token',
+    NOCODB_BOB_TOKEN: 'bob-token',
+    NOCODB_TABLE_ID: 'table-fixture',
+    NOCODB_MODEL_ID: 'model-fixture',
+    NOCODB_HIDDEN_ROW_ID: 'row-secret',
+    NOCODB_COMMENT_MARKER: marker,
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /must use HTTP or HTTPS/);
