@@ -18,7 +18,8 @@ assert.ok(['http:', 'https:'].includes(parsedBaseUrl.protocol), 'NOCODB_EE_URL m
 assert.equal(parsedBaseUrl.search, '', 'NOCODB_EE_URL must not contain a query string.');
 assert.equal(parsedBaseUrl.hash, '', 'NOCODB_EE_URL must not contain a URL fragment.');
 
-const baseUrl = parsedBaseUrl.toString().replace(/\\/$/, '');
+const normalizedUrl = parsedBaseUrl.toString();
+const baseUrl = normalizedUrl.endsWith('/') ? normalizedUrl.slice(0, -1) : normalizedUrl;
 const tableId = process.env.NOCODB_TABLE_ID;
 const modelId = process.env.NOCODB_MODEL_ID;
 const rowId = process.env.NOCODB_HIDDEN_ROW_ID;
