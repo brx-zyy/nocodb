@@ -24,14 +24,13 @@ const createComment = methodBody(commentService, 'async commentRow(', 'async com
 const deleteComment = methodBody(commentService, 'async commentDelete(', 'async commentList(');
 const updateComment = methodBody(commentService, 'async commentUpdate(', '  }\n}');
 const commentGet = methodBody(commentModel, 'public static async get(', 'public static async listByModel(');
-const commenterRole = acl.slice(commenterStart, acl.indexOf('[ProjectRoles.EDITOR]', commenterStart));
-
 const viewerStart = acl.indexOf('[ProjectRoles.VIEWER]', acl.indexOf('// ── Base roles'));
 const commenterStart = acl.indexOf('[ProjectRoles.COMMENTER]', viewerStart);
 if (viewerStart < 0 || commenterStart < 0) {
   throw new Error('Could not locate base Viewer role permissions.');
 }
 const viewerRole = acl.slice(viewerStart, commenterStart);
+const commenterRole = acl.slice(commenterStart, acl.indexOf('[ProjectRoles.EDITOR]', commenterStart));
 
 const checks = {
   commentListScopedToBase: list.includes(".where('base_id', context.base_id)"),
@@ -57,6 +56,14 @@ const checks = {
   aclConsumesResolvedTableVisibilityId:
     aclMiddleware.includes('req.context?.ncTableId') &&
     aclMiddleware.includes('hasModelRoleVisibilityAccess(req.context, req.context.ncTableId, roles'),
+  commentDeleteUsesBaseScopedCommentLookup: deleteComment.includes('Comment.get(context, param.commentId)'),
+  commentDeleteHasNoRlsRowRecheck: !/baseModel\\.exist|getRlsConditions|resolveRlsConditions/.test(deleteComment),
+  commentUpdateUsesBaseScopedCommentLookup: updateComment.includes('Comment.get(context, param.commentId)'),
+  commentUpdateHasNoRlsRowRecheck: !/baseModel\\.exist|getRlsConditions|resolveRlsConditions/.test(updateComment),
+  commentGetIsScopedToCurrentBase: commentGet.includes('context.base_id'),
+  commenterCanUpdateAndDeleteOwnComments:
+    commenterRole.includes('commentUpdate: true') &&
+    commenterRole.includes('commentDelete: true'),
 };
 
 for (const [name, passed] of Object.entries(checks)) {
