@@ -35,7 +35,7 @@ jobs:
           NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
         run: |
           set -euo pipefail
-          for name in NOCODB_EE_URL NOCODB_ALICE_TOKEN NOCODB_BOB_TOKEN NOCODB_TABLE_ID NOCODB_MODEL_ID NOCODB_HIDDEN_ROW_ID NOCODB_COMMENT_MARKER; do
+          for name in NOCODB_EE_URL NOCODB_ALICE_TOKEN NOCODB_BOB_TOKEN NOCODB_TABLE_ID NOCODB_MODEL_ID NOCODB_HIDDEN_ROW_ID NOCODB_COMMENT_MARKER NOCODB_HIDDEN_TABLE_ID NOCODB_HIDDEN_MODEL_ID NOCODB_HIDDEN_TABLE_ROW_ID NOCODB_HIDDEN_TABLE_COMMENT_MARKER; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required secret or repository variable: $name"
               exit 1
