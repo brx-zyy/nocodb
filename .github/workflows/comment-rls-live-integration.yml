@@ -42,6 +42,8 @@ jobs:
             fi
           done
           echo "Required configuration is present."
+      - name: Test harness behavior against controlled HTTP fixtures
+        run: node --test scripts/security/comment-rls-live-integration.test.cjs
       - name: Test row visibility, comment list, and comment count as Bob
         env:
           NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
