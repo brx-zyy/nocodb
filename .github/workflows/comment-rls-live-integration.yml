@@ -6,12 +6,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: comment-rls-live-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   live-enterprise-rls:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check out audit branch
+      - name: Check out the audited branch
         uses: actions/checkout@v4
         with:
           ref: audit/comment-rls-check
@@ -28,6 +32,7 @@ jobs:
           NOCODB_MODEL_ID: ${{ vars.NOCODB_MODEL_ID }}
           NOCODB_HIDDEN_ROW_ID: ${{ vars.NOCODB_HIDDEN_ROW_ID }}
           NOCODB_COMMENT_MARKER: ${{ vars.NOCODB_COMMENT_MARKER }}
+          NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
         run: |
           set -euo pipefail
           for name in NOCODB_EE_URL NOCODB_ALICE_TOKEN NOCODB_BOB_TOKEN NOCODB_TABLE_ID NOCODB_MODEL_ID NOCODB_HIDDEN_ROW_ID NOCODB_COMMENT_MARKER; do
@@ -46,4 +51,5 @@ jobs:
           NOCODB_MODEL_ID: ${{ vars.NOCODB_MODEL_ID }}
           NOCODB_HIDDEN_ROW_ID: ${{ vars.NOCODB_HIDDEN_ROW_ID }}
           NOCODB_COMMENT_MARKER: ${{ vars.NOCODB_COMMENT_MARKER }}
+          NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
         run: node scripts/security/comment-rls-live-integration.cjs
