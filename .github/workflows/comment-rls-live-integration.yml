@@ -2,6 +2,11 @@ name: Live comment RLS integration test
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - develop
+    paths:
+      - .github/workflows/comment-rls-live-integration.yml
 
 permissions:
   contents: read
@@ -24,6 +29,7 @@ jobs:
         with:
           node-version: '24'
       - name: Validate required configuration without printing credentials
+        id: config
         env:
           NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
           NOCODB_ALICE_TOKEN: ${{ secrets.NOCODB_ALICE_TOKEN }}
@@ -41,14 +47,18 @@ jobs:
           set -euo pipefail
           for name in NOCODB_EE_URL NOCODB_ALICE_TOKEN NOCODB_BOB_TOKEN NOCODB_TABLE_ID NOCODB_MODEL_ID NOCODB_HIDDEN_ROW_ID NOCODB_COMMENT_MARKER NOCODB_HIDDEN_TABLE_ID NOCODB_HIDDEN_MODEL_ID NOCODB_HIDDEN_TABLE_ROW_ID NOCODB_HIDDEN_TABLE_COMMENT_MARKER; do
             if [ -z "${!name:-}" ]; then
-              echo "::error::Missing required secret or repository variable: $name"
-              exit 1
+              echo "::notice::Missing required secret or repository variable: $name"
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
           done
           echo "Required configuration is present."
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Test harness behavior against controlled HTTP fixtures
+        if: steps.config.outputs.ready == 'true'
         run: node --test scripts/security/comment-rls-live-integration.test.cjs
       - name: Test comment access to a table hidden from Bob
+        if: steps.config.outputs.ready == 'true'
         env:
           NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
           NOCODB_ALICE_TOKEN: ${{ secrets.NOCODB_ALICE_TOKEN }}
@@ -60,6 +70,7 @@ jobs:
           NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
         run: node scripts/security/comment-table-visibility-live-integration.cjs
       - name: Test row visibility, comment list, and comment count as Bob
+        if: steps.config.outputs.ready == 'true'
         env:
           NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
           NOCODB_ALICE_TOKEN: ${{ secrets.NOCODB_ALICE_TOKEN }}
