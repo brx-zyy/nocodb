@@ -5,6 +5,7 @@ const commentService = fs.readFileSync('packages/nocodb/src/services/comments.se
 const baseModel = fs.readFileSync('packages/nocodb/src/db/BaseModelSqlv2.ts', 'utf8');
 const commentsController = fs.readFileSync('packages/nocodb/src/controllers/comments.controller.ts', 'utf8');
 const extractIds = fs.readFileSync('packages/nocodb/src/middlewares/extract-ids/extract-ids.middleware.ts', 'utf8');
+const aclMiddleware = fs.readFileSync('packages/nocodb/src/middlewares/extract-ids/extract-ids.middleware.ts', 'utf8');
 const acl = fs.readFileSync('packages/nocodb/src/utils/acl.ts', 'utf8');
 
 function methodBody(source, signature, nextSignature) {
@@ -26,13 +27,6 @@ if (viewerStart < 0 || commenterStart < 0) {
 }
 const viewerRole = acl.slice(viewerStart, commenterStart);
 
-const tableIdStart = extractIds.indexOf('const tableId =');
-const viewIdStart = extractIds.indexOf('const viewId =', tableIdStart);
-if (tableIdStart < 0 || viewIdStart < 0) {
-  throw new Error('Could not locate request table-id extraction.');
-}
-const tableIdExtraction = extractIds.slice(tableIdStart, viewIdStart);
-
 const checks = {
   commentListScopedToBase: list.includes(".where('base_id', context.base_id)"),
   commentListScopedToRow: list.includes(".where('row_id', row_id)"),
@@ -47,8 +41,16 @@ const checks = {
     commentsController.includes("@Acl('commentCount')"),
   viewerRoleCanReadCommentsAndCounts:
     viewerRole.includes('commentList: true') && viewerRole.includes('commentCount: true'),
-  tableVisibilityUsesTableIdQuery: tableIdExtraction.includes('query.tableId'),
-  commentModelIdIsNotUsedForTableVisibility: !tableIdExtraction.includes('fk_model_id'),
+
+  // The comment GET routes resolve fk_model_id to a model and set that model as
+  // tableIdToCheck. AclMiddleware then enforces per-role table visibility.
+  commentReadRoutesResolveModelForVisibility:
+    extractIds.includes("req.route.path === auditReadPath") &&
+    extractIds.includes("req.query?.fk_model_id") &&
+    extractIds.includes('tableIdToCheck = model.id'),
+  aclConsumesResolvedTableVisibilityId:
+    aclMiddleware.includes('req.context?.ncTableId') &&
+    aclMiddleware.includes('hasModelRoleVisibilityAccess(req.context, req.context.ncTableId, roles'),
 };
 
 for (const [name, passed] of Object.entries(checks)) {
@@ -64,5 +66,6 @@ console.log('');
 console.log('SOURCE-LEVEL CANDIDATE: comment list/count do not visibly apply the row RLS predicate,');
 console.log('while the normal record existence check does. This is NOT runtime proof.');
 console.log('Community Edition has no-op RLS; a licensed RLS-enabled runtime is required.');
-console.log('ADDITIONAL CANDIDATE: comment routes receive fk_model_id, but table visibility extraction');
-console.log('only resolves query.tableId/modelId/tableName. Verify hidden-table behavior at runtime.');
+console.log('TABLE VISIBILITY CHECK: the comment GET routes resolve fk_model_id to a model,');
+console.log('then AclMiddleware applies the per-role table visibility check. The earlier');
+console.log('static suspicion that fk_model_id bypassed hidden-table checks was incorrect.');
