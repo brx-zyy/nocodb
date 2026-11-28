@@ -14,34 +14,41 @@ function methodBody(source, signature, nextSignature) {
   return source.slice(start, end < 0 ? source.length : end);
 }
 
-const list = methodBody(
-  commentModel,
-  'public static async list(',
-  'public static async insert(',
-);
-const count = methodBody(
-  commentModel,
-  'public static async commentsCount(',
-  'public static async',
-);
-const exist = methodBody(
-  baseModel,
-  'async exist(',
-  'async ',
-);
-const createComment = methodBody(
-  commentService,
-  'async commentRow(',
-  'async commentList(',
-);
+const list = methodBody(commentModel, 'public static async list(', 'public static async insert(');
+const count = methodBody(commentModel, 'public static async commentsCount(', 'public static async');
+const exist = methodBody(baseModel, 'async exist(', 'async ');
+const createComment = methodBody(commentService, 'async commentRow(', 'async commentList(');
+
+const viewerStart = acl.indexOf('[ProjectRoles.VIEWER]', acl.indexOf('// ── Base roles'));
+const commenterStart = acl.indexOf('[ProjectRoles.COMMENTER]', viewerStart);
+if (viewerStart < 0 || commenterStart < 0) {
+  throw new Error('Could not locate base Viewer role permissions.');
+}
+const viewerRole = acl.slice(viewerStart, commenterStart);
+
+const tableIdStart = extractIds.indexOf('const tableId =');
+const viewIdStart = extractIds.indexOf('const viewId =', tableIdStart);
+if (tableIdStart < 0 || viewIdStart < 0) {
+  throw new Error('Could not locate request table-id extraction.');
+}
+const tableIdExtraction = extractIds.slice(tableIdStart, viewIdStart);
 
 const checks = {
   commentListScopedToBase: list.includes(".where('base_id', context.base_id)"),
+  commentListScopedToRow: list.includes(".where('row_id', row_id)"),
   commentListHasNoRlsPredicate: !/getRlsConditions|resolveRlsConditions|rlsConditions/.test(list),
   countScopedToBase: count.includes(".where('base_id', context.base_id)"),
+  countScopedToRows: count.includes(".whereIn('row_id', args.ids)"),
   countHasNoRlsPredicate: !/getRlsConditions|resolveRlsConditions|rlsConditions/.test(count),
   normalRecordExistUsesRls: /getRlsConditions/.test(exist),
-  commentCreationChecksRecordExistence: createComment.includes('baseModel.exist(param.body.row_id)'),\n  commentsListAndCountHaveAclDecorators: commentsController.includes(\"@Acl('commentList')\") && commentsController.includes(\"@Acl('commentCount')\"),\n  viewerRoleCanReadCommentsAndCounts: viewerRole.includes('commentList: true') && viewerRole.includes('commentCount: true'),\n  tableVisibilityUsesTableIdQuery: tableIdExtraction.includes('query.tableId'),\n  commentModelIdIsNotUsedForTableVisibility: !tableIdExtraction.includes('fk_model_id'),
+  commentCreationChecksRecordExistence: createComment.includes('baseModel.exist(param.body.row_id)'),
+  commentsListAndCountHaveAclDecorators:
+    commentsController.includes("@Acl('commentList')") &&
+    commentsController.includes("@Acl('commentCount')"),
+  viewerRoleCanReadCommentsAndCounts:
+    viewerRole.includes('commentList: true') && viewerRole.includes('commentCount: true'),
+  tableVisibilityUsesTableIdQuery: tableIdExtraction.includes('query.tableId'),
+  commentModelIdIsNotUsedForTableVisibility: !tableIdExtraction.includes('fk_model_id'),
 };
 
 for (const [name, passed] of Object.entries(checks)) {
@@ -56,4 +63,6 @@ if (Object.values(checks).some((passed) => !passed)) {
 console.log('');
 console.log('SOURCE-LEVEL CANDIDATE: comment list/count do not visibly apply the row RLS predicate,');
 console.log('while the normal record existence check does. This is NOT runtime proof.');
-console.log('Community Edition has no-op RLS; a licensed RLS-enabled runtime is required.');\nconsole.log('Additional candidate: comment routes resolve table visibility from tableId/modelId/tableName,');\nconsole.log('but their documented comment target is fk_model_id; verify table-hidden behavior at runtime.');
+console.log('Community Edition has no-op RLS; a licensed RLS-enabled runtime is required.');
+console.log('ADDITIONAL CANDIDATE: comment routes receive fk_model_id, but table visibility extraction');
+console.log('only resolves query.tableId/modelId/tableName. Verify hidden-table behavior at runtime.');
