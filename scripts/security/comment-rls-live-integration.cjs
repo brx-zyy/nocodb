@@ -35,26 +35,16 @@ async function api(path, token) {
   return { status: response.status, body };
 }
 
-function hasPositiveCountForTarget(value, target, parentHasTarget = false) {
-  if (Array.isArray(value)) {
-    return value.some((item) => hasPositiveCountForTarget(item, target, parentHasTarget));
-  }
+function hasPositiveCount(value) {
+  if (Array.isArray(value)) return value.some(hasPositiveCount);
   if (!value || typeof value !== 'object') return false;
-
-  const targetHere = parentHasTarget || Object.entries(value).some(
-    ([key, item]) =>
-      ['row_id', 'rowId', 'id'].includes(key) && String(item) === String(target),
-  );
-  if (targetHere) {
-    for (const [key, item] of Object.entries(value)) {
-      if (['count', 'comments_count', 'commentsCount'].includes(key) && Number(item) > 0) {
-        return true;
-      }
+  for (const [key, item] of Object.entries(value)) {
+    if (['count', 'comments_count', 'commentsCount'].includes(key) && Number(item) > 0) {
+      return true;
     }
+    if (hasPositiveCount(item)) return true;
   }
-  return Object.values(value).some((item) =>
-    hasPositiveCountForTarget(item, target, targetHere),
-  );
+  return false;
 }
 
 (async () => {
@@ -97,7 +87,7 @@ function hasPositiveCountForTarget(value, target, parentHasTarget = false) {
     throw new Error(`Count endpoint did not return JSON: ${countResponse.body.slice(0, 500)}`);
   }
   assert.ok(
-    !hasPositiveCountForTarget(countJson, rowId),
+    !hasPositiveCount(countJson),
     'VULNERABLE: Bob received a positive comment count for the RLS-hidden row.',
   );
   console.log('PASS: comment-count endpoint did not disclose a positive count for the hidden row.');
