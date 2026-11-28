@@ -68,9 +68,17 @@ function hasPositiveCountForTarget(value, target, parentHasTarget = false) {
   );
   console.log('PASS: Bob cannot read the target row through the normal records API.');
 
-  // Test: the comment list must not disclose Alice's known comment marker.
+  // Fixture control: Alice must be able to see the marker on her own row.
   const commentsPath =
     `/api/v2/meta/comments?fk_model_id=${modelId}&row_id=${encodeURIComponent(rowId)}`;
+  const aliceCommentsResponse = await api(commentsPath, process.env.NOCODB_ALICE_TOKEN);
+  assert.ok(
+    aliceCommentsResponse.body.includes(marker),
+    'FIXTURE ERROR: Alice cannot see the expected comment marker; seed the comment and verify the fixture IDs.',
+  );
+  console.log('PASS: Alice can see the seeded control comment.');
+
+  // Test: the comment list must not disclose Alice's known comment marker.
   const commentsResponse = await api(commentsPath, process.env.NOCODB_BOB_TOKEN);
   assert.ok(
     !commentsResponse.body.includes(marker),
