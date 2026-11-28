@@ -33,12 +33,12 @@ const createComment = methodBody(
 );
 
 const checks = {
-  commentListScopedToBase: /where\\('base_id',\\s*context\\.base_id\\)/.test(list),
+  commentListScopedToBase: list.includes(".where('base_id', context.base_id)"),
   commentListHasNoRlsPredicate: !/getRlsConditions|resolveRlsConditions|rlsConditions/.test(list),
-  countScopedToBase: /where\\('base_id',\\s*context\\.base_id\\)/.test(count),
+  countScopedToBase: count.includes(".where('base_id', context.base_id)"),
   countHasNoRlsPredicate: !/getRlsConditions|resolveRlsConditions|rlsConditions/.test(count),
   normalRecordExistUsesRls: /getRlsConditions/.test(exist),
-  commentCreationChecksRecordExistence: /baseModel\\.exist\\(param\\.body\\.row_id\\)/.test(createComment),
+  commentCreationChecksRecordExistence: createComment.includes('baseModel.exist(param.body.row_id)'),
 };
 
 for (const [name, passed] of Object.entries(checks)) {
