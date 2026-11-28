@@ -32,7 +32,7 @@ assert.ok(rowPkField.trim(), 'NOCODB_ROW_PK_FIELD cannot be empty.');
 const DENIED_STATUSES = new Set([401, 403, 404]);
 
 async function api(path, token) {
-  const response = await fetch(new URL(path, `${baseUrl}/`), {
+  const response = await fetch(`${baseUrl}${path}`, {
     headers: {
       'xc-token': token,
       accept: 'application/json',
