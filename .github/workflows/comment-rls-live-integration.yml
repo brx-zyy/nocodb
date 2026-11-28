@@ -1,0 +1,72 @@
+name: Live comment RLS integration test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comment-rls-live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live-enterprise-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the audited branch
+        uses: actions/checkout@v5
+        with:
+          ref: audit/comment-rls-check
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Validate required configuration without printing credentials
+        env:
+          NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
+          NOCODB_ALICE_TOKEN: ${{ secrets.NOCODB_ALICE_TOKEN }}
+          NOCODB_BOB_TOKEN: ${{ secrets.NOCODB_BOB_TOKEN }}
+          NOCODB_TABLE_ID: ${{ vars.NOCODB_TABLE_ID }}
+          NOCODB_MODEL_ID: ${{ vars.NOCODB_MODEL_ID }}
+          NOCODB_HIDDEN_ROW_ID: ${{ vars.NOCODB_HIDDEN_ROW_ID }}
+          NOCODB_COMMENT_MARKER: ${{ vars.NOCODB_COMMENT_MARKER }}
+          NOCODB_HIDDEN_TABLE_ID: ${{ vars.NOCODB_HIDDEN_TABLE_ID }}
+          NOCODB_HIDDEN_MODEL_ID: ${{ vars.NOCODB_HIDDEN_MODEL_ID }}
+          NOCODB_HIDDEN_TABLE_ROW_ID: ${{ vars.NOCODB_HIDDEN_TABLE_ROW_ID }}
+          NOCODB_HIDDEN_TABLE_COMMENT_MARKER: ${{ vars.NOCODB_HIDDEN_TABLE_COMMENT_MARKER }}
+          NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
+        run: |
+          set -euo pipefail
+          for name in NOCODB_EE_URL NOCODB_ALICE_TOKEN NOCODB_BOB_TOKEN NOCODB_TABLE_ID NOCODB_MODEL_ID NOCODB_HIDDEN_ROW_ID NOCODB_COMMENT_MARKER NOCODB_HIDDEN_TABLE_ID NOCODB_HIDDEN_MODEL_ID NOCODB_HIDDEN_TABLE_ROW_ID NOCODB_HIDDEN_TABLE_COMMENT_MARKER; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret or repository variable: $name"
+              exit 1
+            fi
+          done
+          echo "Required configuration is present."
+      - name: Test harness behavior against controlled HTTP fixtures
+        run: node --test scripts/security/comment-rls-live-integration.test.cjs
+      - name: Test comment access to a table hidden from Bob
+        env:
+          NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
+          NOCODB_ALICE_TOKEN: ${{ secrets.NOCODB_ALICE_TOKEN }}
+          NOCODB_BOB_TOKEN: ${{ secrets.NOCODB_BOB_TOKEN }}
+          NOCODB_HIDDEN_TABLE_ID: ${{ vars.NOCODB_HIDDEN_TABLE_ID }}
+          NOCODB_HIDDEN_MODEL_ID: ${{ vars.NOCODB_HIDDEN_MODEL_ID }}
+          NOCODB_HIDDEN_TABLE_ROW_ID: ${{ vars.NOCODB_HIDDEN_TABLE_ROW_ID }}
+          NOCODB_HIDDEN_TABLE_COMMENT_MARKER: ${{ vars.NOCODB_HIDDEN_TABLE_COMMENT_MARKER }}
+          NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
+        run: node scripts/security/comment-table-visibility-live-integration.cjs
+      - name: Test row visibility, comment list, and comment count as Bob
+        env:
+          NOCODB_EE_URL: ${{ secrets.NOCODB_EE_URL }}
+          NOCODB_ALICE_TOKEN: ${{ secrets.NOCODB_ALICE_TOKEN }}
+          NOCODB_BOB_TOKEN: ${{ secrets.NOCODB_BOB_TOKEN }}
+          NOCODB_TABLE_ID: ${{ vars.NOCODB_TABLE_ID }}
+          NOCODB_MODEL_ID: ${{ vars.NOCODB_MODEL_ID }}
+          NOCODB_HIDDEN_ROW_ID: ${{ vars.NOCODB_HIDDEN_ROW_ID }}
+          NOCODB_COMMENT_MARKER: ${{ vars.NOCODB_COMMENT_MARKER }}
+          NOCODB_ROW_PK_FIELD: ${{ vars.NOCODB_ROW_PK_FIELD }}
+        run: node scripts/security/comment-rls-live-integration.cjs
