@@ -1,4 +1,4 @@
-name: Comment RLS source audit
+name: Comment RLS source and query audit
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
       - 'packages/nocodb/src/services/comments.service.ts'
       - 'packages/nocodb/src/db/BaseModelSqlv2.ts'
       - 'scripts/security/comment-rls-source-audit.cjs'
+      - 'scripts/security/comment-rls-query-harness.cjs'
       - '.github/workflows/comment-rls-source-audit.yml'
   workflow_dispatch:
 
@@ -16,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  source-audit:
+  source-and-query-audit:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -25,5 +26,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Run comment/RLS source audit
+      - name: Verify source-level authorization paths
         run: node scripts/security/comment-rls-source-audit.cjs
+      - name: Run SQLite RLS query-shape harness
+        run: node scripts/security/comment-rls-query-harness.cjs
