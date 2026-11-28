@@ -10,6 +10,9 @@ on:
       - 'packages/nocodb/src/db/BaseModelSqlv2.ts'
       - 'scripts/security/comment-rls-source-audit.cjs'
       - 'scripts/security/comment-rls-query-harness.cjs'
+      - 'scripts/security/comment-rls-live-integration.cjs'
+      - 'scripts/security/comment-rls-live-integration.test.cjs'
+      - '.github/workflows/comment-rls-live-integration.yml'
       - '.github/workflows/comment-rls-source-audit.yml'
   workflow_dispatch:
 
@@ -30,3 +33,5 @@ jobs:
         run: node scripts/security/comment-rls-source-audit.cjs
       - name: Run SQLite RLS query-shape harness
         run: node scripts/security/comment-rls-query-harness.cjs
+      - name: Test live integration harness against controlled HTTP fixtures
+        run: node --test scripts/security/comment-rls-live-integration.test.cjs
